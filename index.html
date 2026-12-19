@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mensajes en el aire</title>
+<meta name="claude:search" content="Prototipo web de persistencia de la visión (POV) que escribe un mensaje en el aire al mover el teléfono. Se elige texto, color y movimiento, se ve una simulación del resultado y se lanza en modo sensor, ritmo o foto de larga exposición. Simulador oscuro arriba y controles sobre naranja. Parecido a un light writer o a la cubierta con LED del Nokia 3220.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light;--night:#1d1029;--orange:#ff7a3d;--paper:#fff4ec;--lilac:#cdb9e0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--orange);color:var(--night);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+section{padding:clamp(20px,4vw,44px) max(5vw,16px)}section>*{max-width:1080px;margin-inline:auto}
+h1{font-size:clamp(32px,6vw,50px);line-height:1.05;font-weight:800;margin-block:0 6px}
+h2{font-size:21px;line-height:1.2;margin:0 0 10px}p{margin-block:0 10px;max-width:66ch}
+button,input{font:inherit;color:inherit}:focus-visible{outline:3px solid #fff;outline-offset:3px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#top{background:var(--night);color:var(--paper)}#top p{color:var(--lilac);margin-inline:auto;max-width:1080px}
+#sim{display:block;width:100%;height:clamp(150px,30vw,330px);margin-block:14px}
+#verdict{font-weight:600;color:var(--paper)!important;min-height:3em}
+</style>
+<section id="top">
+<h1>Mensajes en el aire</h1>
+<p>Así se vería tu mensaje al mover el teléfono, según la velocidad real de esta pantalla.</p>
+<canvas id="sim" role="img" aria-label="Simulación del mensaje escrito en el aire"></canvas>
+<p id="verdict" aria-live="polite"></p>
+</section>
+<style>
+#ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:26px 44px;max-width:1080px}
+fieldset{border:0;margin:0 0 20px;padding:0}legend,label.t{display:block;font-weight:600;padding:0;margin-bottom:6px}
+#txt{width:100%;height:56px;border:0;border-radius:12px;background:var(--paper);padding:0 16px;font-size:24px;font-weight:800}
+.row{display:flex;flex-wrap:wrap;gap:8px}.row label{position:relative;cursor:pointer}
+.row input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.row span{display:flex;align-items:center;min-height:44px;padding:0 16px;border-radius:12px;background:#ffa477;font-weight:600}
+.row input:checked+span{background:var(--night);color:var(--paper)}.row input:focus-visible+span{outline:3px solid #fff;outline-offset:2px}
+#cols span{width:44px;padding:0;border-radius:50%;background:var(--c);border:4px solid var(--night)}
+#cols input:checked+span{background:var(--c);box-shadow:0 0 0 4px var(--paper)}
+.rng{display:grid;grid-template-columns:1fr auto;margin-bottom:8px}.rng input{grid-column:1/-1;width:100%;height:44px;margin:0;accent-color:var(--night)}
+.rng output{font-weight:800;font-variant-numeric:tabular-nums}
+.chk{display:flex;gap:12px;align-items:center;min-height:44px}.chk input{width:24px;height:24px;accent-color:var(--night);flex:none}
+#go{width:100%;min-height:64px;border:0;border-radius:16px;background:var(--night);color:var(--paper);font-size:21px;font-weight:800;cursor:pointer}
+#note{background:var(--paper);border-radius:12px;padding:12px 16px;margin-top:12px}
+</style>
+<section><form id="ctl">
+<div>
+<fieldset><label class="t" for="txt">Mensaje</label><input id="txt" maxlength="16" autocomplete="off" value="HOLA"></fieldset>
+<fieldset><legend>Color</legend><div class="row" id="cols"></div></fieldset>
+<fieldset><legend>Modo</legend><div class="row" id="modes">
+<label><input type="radio" name="mode" id="m-ritmo" value="ritmo" checked><span>Ritmo</span></label>
+<label><input type="radio" name="mode" id="m-foto" value="foto"><span>Foto</span></label>
+<label><input type="radio" name="mode" id="m-sensor" value="sensor"><span>Sensor</span></label></div></fieldset>
+<p id="how"></p>
+<button id="go" type="submit">Escribir en el aire</button>
+<p id="note" role="status" hidden></p>
+</div>
+<div>
+<h2>Ajustes</h2>
+<div class="rng" id="r-half"><label for="half">Duración de cada pasada</label><output id="o-half"></output><input type="range" id="half" min="150" max="900" step="10" value="400"></div>
+<div class="rng" id="r-exp"><label for="exp">Duración del barrido</label><output id="o-exp"></output><input type="range" id="exp" min="1" max="8" step="0.5" value="2"></div>
+<div class="rng"><label for="amp">Ancho del movimiento</label><output id="o-amp"></output><input type="range" id="amp" min="30" max="150" step="5" value="60"></div>
+<div class="rng"><label for="slit">Franja encendida de la pantalla</label><output id="o-slit"></output><input type="range" id="slit" min="5" max="100" step="5" value="30"></div>
+<div class="rng" id="r-lat"><label for="lat">Ajuste de sincronía</label><output id="o-lat"></output><input type="range" id="lat" min="-150" max="150" step="5" value="20"></div>
+<label class="chk" id="r-one"><input type="checkbox" id="one" checked>Escribir solo de ida, para evitar texto doble</label>
+<label class="chk"><input type="checkbox" id="flip">Invertir dirección, si se lee en espejo</label>
+</div></form></section>
+<style>#tips{background:var(--paper)}#tips ul{padding-left:20px;margin-block:0 10px}#tips li{margin-bottom:6px;max-width:66ch}</style>
+<section id="tips"><h2>Para que salga bien</h2><ul>
+<li>A oscuras, con el brillo al máximo y la rotación bloqueada en vertical.</li>
+<li>Agarra firme el teléfono y deja espacio libre alrededor.</li>
+<li>Muévelo de lado, siempre paralelo a quien lo mira, con la pantalla hacia esa persona.</li>
+<li>Una franja ancha brilla más. Una estrecha perdona mejor un movimiento irregular.</li>
+</ul><p>La pantalla parpadea en la oscuridad: evítalo si tú o alguien cerca es fotosensible.</p></section>
+<style>
+#run{position:fixed;inset:0;background:#000;color:#bbb;z-index:9;touch-action:none;user-select:none;-webkit-user-select:none}
+#run canvas{position:absolute;inset:0;width:100%;height:100%}
+#msg{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;text-align:center;padding:24px;font-size:22px;font-weight:600;white-space:pre-line}
+#end{display:flex;gap:10px}#end button{min-height:52px;padding:0 22px;border:0;border-radius:12px;background:var(--orange);color:var(--night);font-weight:800;font-size:17px}
+</style>
+<div id="run" role="dialog" aria-label="Mensaje en pantalla completa" hidden><canvas id="rc"></canvas><div id="msg"><span id="mt"></span><div id="end" hidden><button id="again" type="button">Repetir</button><button id="quit" type="button">Salir</button></div></div></div>
+<script>
+{
+const $=i=>document.getElementById(i), PX=62; // aprox. píxeles CSS por cm en un teléfono
+const COLORS=[['Naranja','#ff9a1f'],['Blanco','#ffffff'],['Rosa','#ff4fa0'],['Verde','#4dff7c'],['Cian','#35d8ff'],['Arcoíris','rainbow']];
+const RB='#ff4040,#ffb020,#f5ff40,#40ff70,#40c8ff,#c060ff'.split(',');
+$('cols').innerHTML=COLORS.map(([n,c],i)=>`<label title="${n}"><input type="radio" name="col" id="c-${i}" value="${c}" aria-label="${n}" ${i?'':'checked'}><span style="--c:${c==='rainbow'?`linear-gradient(90deg,${RB})`:c}"></span></label>`).join('');
+const HOW={
+ritmo:'Sube el volumen y quita el silencio. Cada clic marca un extremo: con el clic agudo estás en tu derecha y con el grave en tu izquierda.',
+foto:'Pon otra cámara en larga exposición. Tras la cuenta regresiva, lleva el teléfono de tu derecha a tu izquierda a velocidad constante.',
+sensor:'El acelerómetro sigue tu movimiento. Solo funciona al abrir esta página desde un sitio HTTPS propio, no dentro de Claude.'};
+const F=$('ctl'), KEY='pov-aire-v1', IDS=['txt','half','exp','amp','slit','lat','one','flip'];
+const S=()=>({text:$('txt').value.trim()||'HOLA',color:F.col.value,mode:F.mode.value,H:+$('half').value/1000,T:+$('exp').value,A:+$('amp').value,slit:+$('slit').value/100,lat:+$('lat').value/1000,one:$('one').checked,flip:$('flip').checked});
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o){IDS.forEach(i=>{if(i in o)typeof o[i]==='boolean'?$(i).checked=o[i]:$(i).value=o[i]});
+ for(const n of ['col','mode'])for(const r of F[n])if(r.value===o[n])r.checked=true}}catch(e){}
+const save=()=>{try{const o={col:F.col.value,mode:F.mode.value};IDS.forEach(i=>o[i]=$(i).type==='checkbox'?$(i).checked:$(i).value);localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}};
+
+// Textura del texto, ajustada a w x h cm
+function texture(s,w,h,k){
+ const c=document.createElement('canvas');c.width=Math.max(2,Math.round(w*k));c.height=Math.max(2,Math.round(h*k));
+ const g=c.getContext('2d'),font='800 200px Rubik,system-ui,sans-serif';g.font=font;
+ const m=g.measureText(s.text),l=m.actualBoundingBoxLeft,a=m.actualBoundingBoxAscent,tw=l+m.actualBoundingBoxRight||1,th=a+m.actualBoundingBoxDescent||1;
+ if(s.color==='rainbow'){const q=g.createLinearGradient(-l,0,tw-l,0);RB.forEach((x,i)=>q.addColorStop(i/(RB.length-1),x));g.fillStyle=q}else g.fillStyle=s.color;
+ g.scale(c.width/tw,c.height/th);g.fillText(s.text,l,a);return c}
+const textW=(s,A,h)=>Math.min(.8*A,[...s.text].length*h*1.1);
+
+// ---- Simulación: suma la luz de cada fotograma mientras el teléfono avanza
+let hz=60;
+function sim(){
+ const s=S(),cv=$('sim'),d=Math.min(2,devicePixelRatio||1),W=cv.clientWidth,Hh=cv.clientHeight;if(!W)return;
+ cv.width=W*d;cv.height=Hh*d;const g=cv.getContext('2d');g.scale(d,d);
+ const foto=s.mode==='foto',A=s.A,h=11.5,pw=7.2,ph=15.2,k=Math.min(W/(A+pw+3),Hh/(ph+1)),cx=W/2,cy=Hh/2;
+ const tw=textW(s,A,h),tex=texture(s,tw,h,Math.max(8,k*d)),dur=foto?s.T:s.H;
+ const pos=t=>foto?-A/2+A*t/dur:-A/2*Math.cos(Math.PI*t/dur);
+ const v=foto?A/dur:A/2*Math.PI/dur,sub=foto?3:10,dt=1/hz/sub,sw=s.slit*pw;
+ g.save();g.globalCompositeOperation='lighter';g.globalAlpha=Math.min(1,Math.max(.02,v*dt/sw));
+ for(let f=0;f<dur*hz;f++){const p0=pos(f/hz);
+  for(let j=0;j<sub;j++){const t=f/hz+j*dt;if(t>dur)break;const p=pos(t);
+   // franja visible en coordenadas del texto
+   const a=Math.max(0,p0-sw/2+tw/2),b=Math.min(tw,p0+sw/2+tw/2);if(b<=a)continue;
+   const q=tex.width/tw;g.drawImage(tex,a*q,0,(b-a)*q,tex.height,cx+(a-tw/2+p-p0)*k,cy-h/2*k,(b-a)*k,h*k)}}
+ g.restore();
+ const x=cx+(A/2-pw/2)*k,y=cy-ph/2*k;g.beginPath();g.roundRect(x,y,pw*k,ph*k,1.1*k);g.fillStyle='#08040c';g.fill();g.lineWidth=2;g.strokeStyle='#cdb9e0';g.stroke();
+ g.fillStyle=s.color==='rainbow'?RB[5]:s.color;g.globalAlpha=.9;g.fillRect(cx+(A/2-sw/2)*k,y+1*k,sw*k,(ph-2)*k);g.globalAlpha=1;
+ const n=tw/[...s.text].length/(v/hz),r=n.toLocaleString('es-CO',{maximumFractionDigits:1});
+ $('verdict').textContent=`A ${hz} Hz, cada letra recibe ${r} fotogramas: `+(n<2?'saldrá como una mancha. Acorta el texto o muévelo más lento.':n<4?'se lee, con bordes borrosos.':'debería leerse con claridad.')}
+let q=0;const redraw=()=>{cancelAnimationFrame(q);q=requestAnimationFrame(sim)};
+function sync(){const s=S(),f=s.mode==='foto';
+ $('o-half').value=s.H.toLocaleString('es-CO',{minimumFractionDigits:2})+' s';$('o-exp').value=s.T.toLocaleString('es-CO')+' s';$('o-amp').value=s.A+' cm';$('o-slit').value=Math.round(s.slit*100)+' %';$('o-lat').value=Math.round(s.lat*1000)+' ms';
+ $('r-half').hidden=$('r-lat').hidden=$('r-one').hidden=f;$('r-exp').hidden=!f;$('how').textContent=HOW[s.mode];redraw()}
+F.addEventListener('input',()=>{$('note').hidden=true;save();sync()});
+const ro=new ResizeObserver(redraw);ro.observe($('sim'));sync();document.fonts?.ready.then(redraw);
+// Mide los Hz reales con los que el navegador dibuja
+{const a=[];const f=t=>{a.push(t);if(a.length<50)requestAnimationFrame(f);else{const z=a.slice(1).map((x,i)=>x-a[i]).sort((x,y)=>x-y)[24],m=1000/z;hz=[30,60,90,120,144].reduce((p,c)=>Math.abs(c-m)<Math.abs(p-m)?c:p);redraw()}};setTimeout(()=>requestAnimationFrame(f),600)}
+
+// ---- Sensor: en un vaivén a = -w²x, así que a cruza por cero en el centro
+const T={on:false,seen:false};
+const iOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function resetT(){Object.assign(T,{seen:false,tc:0,dir:0,H:0,n:0,arm:0,peak:0,A:0,lp:null,pa:0,pt:0})}
+function motion(e){
+ let now=performance.now();if(e.timeStamp>now-250&&e.timeStamp<=now)now=e.timeStamp;now/=1000;if(now<=T.pt)return; // hora de la lectura, no de llegada
+ let a=e.acceleration&&e.acceleration.x;
+ if(a==null){const r=e.accelerationIncludingGravity&&e.accelerationIncludingGravity.x;if(r==null)return;T.lp=T.lp==null?r:T.lp+.03*(r-T.lp);a=r-T.lp}
+ T.seen=true;if(iOS)a=-a; // Safari en iOS reporta el eje con signo contrario
+ const TH=4;
+ if(Math.abs(a)>TH){const g=Math.sign(a);if(T.arm!==g){T.arm=g;T.peak=0}T.peak=Math.max(T.peak,Math.abs(a))}
+ if(T.arm&&Math.sign(a)===-T.arm&&Math.sign(T.pa)===T.arm){
+  const tc=T.pt+(now-T.pt)*Math.abs(T.pa)/(Math.abs(T.pa)+Math.abs(a)),dir=T.arm,gap=tc-T.tc; // a pasa de + a -: va hacia +x
+  if(T.tc&&gap>.1&&gap<1.1&&dir===-T.dir){T.H=T.H?T.H+.4*(gap-T.H):gap;T.n++;const A=Math.min(150,Math.max(20,200*T.peak*T.H*T.H/(Math.PI**2)));T.A=T.A?T.A+.3*(A-T.A):A}
+  else T.n=0;
+  T.tc=tc;T.dir=dir;T.arm=0}
+ T.pa=a;T.pt=now}
+
+// ---- Pantalla completa
+const R=$('run'),rc=$('rc'),rg=rc.getContext('2d');let cur=null,ac=null,lock=null;
+function beep(at,f){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(.5,at+.004);g.gain.exponentialRampToValueAtTime(.0001,at+.06);o.connect(g).connect(ac.destination);o.start(at);o.stop(at+.07)}
+const say=(t,end)=>{if($('mt').textContent!==t)$('mt').textContent=t;$('end').hidden=!end;$('msg').hidden=!t&&!end};
+function stop(){if(!cur)return;cancelAnimationFrame(cur.raf);const s=cur.s;cur=null;R.hidden=true;removeEventListener('devicemotion',motion);
+ if(s.mode==='sensor'&&T.n>3){$('half').value=T.H*1000;if(T.A)$('amp').value=T.A;save();sync()}
+ try{lock&&lock.release()}catch(e){}lock=null;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});$('go').focus({preventScroll:true})}
+const fail=t=>{stop();$('note').textContent=t;$('note').hidden=false;$('note').scrollIntoView({block:'center'})};
+async function start(){
+ const s=S();$('note').hidden=true;
+ if(s.mode==='sensor'){
+  if(!window.DeviceMotionEvent)return fail('Este navegador no ofrece el sensor de movimiento. Usa el modo Ritmo o Foto.');
+  if(DeviceMotionEvent.requestPermission){let p='denied';try{p=await DeviceMotionEvent.requestPermission()}catch(e){}if(p!=='granted')return fail('No hay permiso para el sensor. Dentro de Claude está bloqueado: abre la página desde tu propio sitio HTTPS y acepta el permiso, o usa Ritmo o Foto.')}
+  resetT();addEventListener('devicemotion',motion)}
+ else try{ac=ac||new(window.AudioContext||webkitAudioContext)();ac.resume()}catch(e){}
+ R.hidden=false;document.activeElement.blur();try{R.requestFullscreen?.().catch(()=>{})}catch(e){}
+ try{navigator.wakeLock?.request('screen').then(l=>{cur?lock=l:l.release()}).catch(()=>{})}catch(e){}
+ begin(s)}
+function begin(s){const now=performance.now()/1000;cur={s,born:now,t0:now+(s.mode==='foto'?3:1),k:0,raf:0,w:0};say('');loop()}
+function size(){const d=Math.min(2,devicePixelRatio||1),W=innerWidth,H=innerHeight;if(cur.w===W&&cur.h===H)return;
+ cur.w=W;cur.h=H;rc.width=W*d;rc.height=H*d;rg.setTransform(d,0,0,d,0,0);cur.A=0}
+function paint(p,A){ // el texto queda fijo en el espacio y la pantalla es una ventana que pasa por delante
+ const c=cur,s=c.s,hcm=c.h*.84/PX;
+ if(!c.A||Math.abs(A-c.A)>c.A*.12){c.A=A;c.tw=textW(s,A,hcm);c.tex=texture(s,c.tw,hcm,Math.min(36,3800/c.tw))}
+ const sw=s.slit*c.w;rg.save();rg.beginPath();rg.rect((c.w-sw)/2,0,sw,c.h);rg.clip();
+ rg.drawImage(c.tex,c.w/2-(c.tw/2+p)*PX,c.h*.08,c.tw*PX,c.h*.84);rg.restore()}
+function loop(){
+ const c=cur;if(!c)return;c.raf=requestAnimationFrame(loop);size();
+ const s=c.s,now=performance.now()/1000,f=s.flip?-1:1;rg.fillStyle='#000';rg.fillRect(0,0,c.w,c.h);
+ if(s.mode==='sensor'){
+  if(!T.seen){say('Buscando el sensor…');if(now-c.born>2)fail('El sensor no envía datos. Dentro de Claude está bloqueado: abre la página desde tu propio sitio HTTPS, o usa Ritmo o Foto.');return}
+  const t=now+s.lat-T.tc;
+  if(T.n<3||t>T.H*1.3){say('Agita de lado a lado\n\nToca dos veces para salir');return}
+  say('');const ph=t/T.H,dir=T.dir*(Math.floor(ph+.5)%2?-1:1);
+  if(s.one&&dir*f<0)return;
+  paint(f*T.dir*T.A/2*Math.sin(Math.PI*ph),T.A)}
+ else if(s.mode==='ritmo'){
+  while(c.t0+c.k*s.H<now+.15){if(ac)beep(ac.currentTime+Math.max(0,c.t0+c.k*s.H-now),c.k%2?520:1040);
+   const w=Math.max(0,c.t0+c.k*s.H-now)*1000;setTimeout(()=>{if(cur===c)try{navigator.vibrate?.(15)}catch(e){}},w);c.k++}
+  const u=(now+s.lat-c.t0)/s.H;if(u<6){say('Toma el ritmo\n\nToca dos veces para salir');return}
+  say('');if(s.one&&Math.floor(u)%2)return;
+  paint(-f*s.A/2*Math.cos(Math.PI*u),s.A)}
+ else{
+  const u=(now-c.t0)/s.T;
+  if(u<0){const n=Math.ceil(c.t0-now);if(n!==c.n){c.n=n;if(ac)beep(ac.currentTime,520)}say('Abre el obturador\n\n'+n);return}
+  if(!c.go){c.go=1;if(ac)beep(ac.currentTime,1040)}
+  if(u>1){if(!c.done){c.done=1;if(ac)beep(ac.currentTime,520)}
+   if(now-c.t0-s.T>1.5)say('Listo',true);else say('');return} // 1,5 s a oscuras para cerrar el obturador
+  say('');paint(f*s.A*(u-.5),s.A)}}
+F.addEventListener('submit',e=>{e.preventDefault();if(!cur)start()});
+let tap=0;R.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;const n=performance.now();if(n-tap<400)stop();tap=n});
+$('again').onclick=()=>{const s=cur.s;cancelAnimationFrame(cur.raf);begin(s)};$('quit').onclick=stop;
+addEventListener('keydown',e=>{if(e.key==='Escape')stop()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+}
+</script></body></html>
